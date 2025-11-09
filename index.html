@@ -1,0 +1,728 @@
+<script type="text/javascript">
+        var gk_isXlsx = false;
+        var gk_xlsxFileLookup = {};
+        var gk_fileData = {};
+        function filledCell(cell) {
+          return cell !== '' && cell != null;
+        }
+        function loadFileData(filename) {
+        if (gk_isXlsx && gk_xlsxFileLookup[filename]) {
+            try {
+                var workbook = XLSX.read(gk_fileData[filename], { type: 'base64' });
+                var firstSheetName = workbook.SheetNames[0];
+                var worksheet = workbook.Sheets[firstSheetName];
+
+                // Convert sheet to JSON to filter blank rows
+                var jsonData = XLSX.utils.sheet_to_json(worksheet, { header: 1, blankrows: false, defval: '' });
+                // Filter out blank rows (rows where all cells are empty, null, or undefined)
+                var filteredData = jsonData.filter(row => row.some(filledCell));
+
+                // Heuristic to find the header row by ignoring rows with fewer filled cells than the next row
+                var headerRowIndex = filteredData.findIndex((row, index) =>
+                  row.filter(filledCell).length >= filteredData[index + 1]?.filter(filledCell).length
+                );
+                // Fallback
+                if (headerRowIndex === -1 || headerRowIndex > 25) {
+                  headerRowIndex = 0;
+                }
+
+                // Convert filtered JSON back to CSV
+                var csv = XLSX.utils.aoa_to_sheet(filteredData.slice(headerRowIndex)); // Create a new sheet from filtered array of arrays
+                csv = XLSX.utils.sheet_to_csv(csv, { header: 1 });
+                return csv;
+            } catch (e) {
+                console.error(e);
+                return "";
+            }
+        }
+        return gk_fileData[filename] || "";
+        }
+        </script><!DOCTYPE html>
+<html lang="fa">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+  <title>⚔️ Clash of Persian Kingdoms ⚔️</title>
+  <script src="https://cdn.jsdelivr.net/npm/sweetalert2@11"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/gsap/3.12.5/gsap.min.js"></script>
+  <link href="https://cdn.jsdelivr.net/npm/vazir-font@32.102.0/dist/font-face.css" rel="stylesheet">
+  <link rel="manifest" href="data:application/manifest+json,{\"name\":\"Clash of Persian Kingdoms\",\"short_name\":\"Clash PK\",\"start_url\":\".\",\"display\":\"standalone\",\"background_color\":\"#000033\",\"theme_color\":\"#ffd700\"}">
+  <style>
+    :root {
+      --primary-color: #8b4513;
+      --secondary-color: #cd853f;
+      --accent-color: #ffd700;
+      --bg-gradient: linear-gradient(135deg, #8b4513 0%, #a0522d 50%, #8b4513 100%);
+      --canvas-bg: linear-gradient(180deg, #d2b48c, #8b4513, #654321);
+      --card-bg: linear-gradient(45deg, #cd853f, #deb887, #cd853f);
+      --button-bg: linear-gradient(45deg, #8b4513, #cd853f);
+      --feedback-correct: #ffd700;
+      --feedback-wrong: #dc143c;
+      --shadow: 0 8px 20px rgba(0, 0, 0, 0.5);
+    }
+    [data-theme="blue"] {
+      --primary-color: #4682b4;
+      --secondary-color: #87cefa;
+      --accent-color: #1e90ff;
+      --bg-gradient: linear-gradient(135deg, #191970 0%, #4169e1 50%, #191970 100%);
+      --canvas-bg: linear-gradient(180deg, #4169e1, #191970, #000066);
+      --card-bg: linear-gradient(45deg, #4169e1, #6495ed, #4169e1);
+      --button-bg: linear-gradient(45deg, #4682b4, #87cefa);
+      --feedback-correct: #1e90ff;
+      --feedback-wrong: #ff4500;
+    }
+    [data-theme="gold"] {
+      --primary-color: #ffd700;
+      --secondary-color: #fffacd;
+      --accent-color: #daa520;
+      --bg-gradient: linear-gradient(135deg, #fffacd 0%, #ffebcd 50%, #fffacd 100%);
+      --canvas-bg: linear-gradient(180deg, #fffaf0, #fff5ee, #ffefd5);
+      --card-bg: linear-gradient(45deg, #fffacd, #ffd700, #fffacd);
+      --button-bg: linear-gradient(45deg, #daa520, #ffd700);
+      --feedback-correct: #daa520;
+      --feedback-wrong: #dc143c;
+    }
+    body {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      min-height: 100vh;
+      margin: 0;
+      background: var(--bg-gradient);
+      direction: rtl;
+      font-family: 'Vazir', Arial, sans-serif;
+      text-align: center;
+      overflow: hidden;
+    }
+    #creator {
+      font-size: clamp(10px, 1.5vw, 14px);
+      color: var(--accent-color);
+      margin: 1vh 0;
+      background: linear-gradient(45deg, #2c2c54, #483d8b);
+      padding: 6px 12px;
+      border-radius: 5px;
+      box-shadow: var(--shadow);
+      animation: fadeIn 1s;
+      z-index: 10;
+      font-family: 'Samim';
+    }
+    #gameCanvas {
+      width: 90vw;
+      max-width: 800px;
+      height: 80vh;
+      max-height: 600px;
+      background: var(--canvas-bg);
+      border: 2px solid var(--primary-color);
+      border-radius: 12px;
+      position: relative;
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      grid-template-rows: auto auto auto auto auto;
+      gap: 1.5vw;
+      padding: 2vw;
+      box-sizing: border-box;
+      box-shadow: var(--shadow);
+      transform: perspective(1000px) rotateX(15deg);
+    }
+    #score { grid-column: 1; grid-row: 1; }
+    #highScore { grid-column: 2; grid-row: 1; }
+    #elixir { grid-column: 1 / span 2; grid-row: 2; }
+    #time { grid-column: 1 / span 2; grid-row: 3; }
+    #battleField { grid-column: 1 / span 2; grid-row: 4; }
+    #cardsArea { grid-column: 1 / span 2; grid-row: 5; }
+    #feedback { grid-column: 1 / span 2; grid-row: 6; }
+    @keyframes glow {
+      0% { box-shadow: var(--shadow); }
+      50% { box-shadow: 0 10px 25px rgba(0, 0, 0, 0.6); }
+      100% { box-shadow: var(--shadow); }
+    }
+    @keyframes fadeIn {
+      from { opacity: 0; transform: translateY(-10px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+    #battleField {
+      width: 100%;
+      height: 200px;
+      background: radial-gradient(circle, #2c2c54, #191970);
+      border: 2px dashed #ffffff;
+      border-radius: 10px;
+      position: relative;
+      z-index: 10;
+      transform: perspective(1000px) rotateX(15deg);
+    }
+    #battleFieldCanvas {
+      width: 100%;
+      height: 100%;
+    }
+    #cardsArea {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: center;
+      gap: clamp(10px, 2vw, 15px);
+      z-index: 10;
+    }
+    .card {
+      width: clamp(60px, 12vw, 80px);
+      height: clamp(80px, 16vw, 100px);
+      background: var(--card-bg);
+      border-radius: 10px;
+      border: 2px solid var(--random-border);
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      font-size: clamp(12px, 2vw, 14px);
+      cursor: move;
+      user-select: none;
+      box-shadow: 0 8px 20px rgba(0, 0, 0, 0.5);
+      transition: transform 0.3s ease, box-shadow 0.3s ease;
+      transform: perspective(1000px) rotateY(20deg);
+      font-family: var(--random-font);
+      touch-action: none;
+      text-align: center;
+    }
+    .card:hover {
+      transform: perspective(1000px) rotateY(0deg) scale(1.1);
+      box-shadow: 0 10px 25px rgba(0, 0, 0, 0.6);
+    }
+    .card.dragging {
+      opacity: 0.7;
+      transform: perspective(1000px) rotateY(0deg) scale(1.15);
+    }
+    .card.disabled {
+      opacity: 0.5;
+      cursor: not-allowed;
+    }
+    #feedback {
+      font-size: clamp(22px, 4.5vw, 34px);
+      margin: 1vh 0;
+      transition: opacity 0.5s;
+      z-index: 10;
+      font-family: 'Samim';
+      transform: perspective(1000px) rotateX(10deg);
+    }
+    #score, #highScore, #elixir, #time {
+      font-size: clamp(16px, 2.8vw, 22px);
+      color: var(--accent-color);
+      margin: 0.5vh;
+      z-index: 10;
+      font-family: 'Shabnam';
+      transform: perspective(1000px) rotateX(10deg);
+    }
+    #startButton, #musicButton, #restartButton, #switchButton, #themeSelect {
+      padding: clamp(8px, 2vw, 12px) clamp(15px, 3vw, 20px);
+      font-size: clamp(14px, 2.3vw, 18px);
+      background: var(--button-bg);
+      color: white;
+      border: none;
+      border-radius: 8px;
+      cursor: pointer;
+      margin: 1vh;
+      box-shadow: var(--shadow);
+      transition: transform 0.2s, box-shadow 0.2s;
+      z-index: 10;
+      transform: perspective(1000px) rotateX(10deg);
+      font-family: 'Vazir';
+    }
+    #switchButton {
+      border-radius: 50%;
+    }
+    #themeSelect {
+      appearance: none;
+      padding-right: 2em;
+      background-image: url('data:image/svg+xml;charset=US-ASCII,%3Csvg%20xmlns%3D%22http%3A//www.w3.org/2000/svg%22%20viewBox%3D%220%200%204%205%22%3E%3Cpath%20fill%3D%22%23ffffff%22%20d%3D%22M2%205L0%203h4z%22/%3E%3C/svg%3E');
+      background-repeat: no-repeat;
+      background-position: left 0.5em center;
+      background-size: 1em;
+    }
+    #startButton:hover, #restartButton:hover, #switchButton:hover, #themeSelect:hover, #musicButton:hover {
+      transform: perspective(1000px) rotateX(0deg) scale(1.05);
+      box-shadow: 0 10px 25px rgba(0, 0, 0, 0.6);
+    }
+    #restartButton, #switchButton, #musicButton {
+      display: none;
+    }
+    .effect {
+      position: absolute;
+      z-index: 1;
+      animation: scatter 2s ease-out forwards;
+    }
+    .effect.star, .effect.meteor {
+      font-size: 24px;
+      color: #ffd700;
+      animation: twinkle 3s ease-out forwards;
+      transform: perspective(1000px) rotateY(20deg);
+    }
+    .effect.wave {
+      font-size: 24px;
+      color: var(--accent-color);
+      animation: float 4s ease-out forwards;
+      transform: perspective(1000px) rotateY(20deg);
+    }
+    @keyframes scatter {
+      0% { transform: translate(0, 0) scale(1) rotateY(20deg); opacity: 1; }
+      100% { transform: translate(var(--x), var(--y)) scale(0.5) rotateY(20deg); opacity: 0; }
+    }
+    @keyframes float {
+      0% { transform: translateY(0) rotateY(20deg); opacity: 1; }
+      100% { transform: translateY(-100vh) rotateY(20deg); opacity: 0.3; }
+    }
+    @keyframes twinkle {
+      0% { transform: scale(1) rotateY(20deg); opacity: 1; }
+      50% { transform: scale(1.5) rotateY(20deg); opacity: 0.5; }
+      100% { transform: scale(1) rotateY(20deg); opacity: 0; }
+    }
+  </style>
+</head>
+<body>
+  <div id="creator">ساخته‌شده توسط: حسین هادی‌پور 🔨</div>
+  <div id="gameCanvas">
+    <div id="score">امتیاز: 0</div>
+    <div id="highScore">رکورد: 0</div>
+    <div id="elixir">نقره: 10</div>
+    <div id="time">زمان: 180</div>
+    <div id="battleField"><canvas id="battleFieldCanvas" width="800" height="200"></canvas></div>
+    <div id="cardsArea"></div>
+    <div id="feedback"></div>
+  </div>
+  <button id="startButton" onclick="startGame()">شروع نبرد ⚔️</button>
+  <button id="restartButton" onclick="restartGame()">شروع مجدد ⚔️</button>
+  <button id="switchButton" onclick="switchAnimation()">سوییچ انیمیشن 🎨</button>
+  <button id="musicButton" onclick="toggleMusic()">پخش موسیقی 📢</button>
+  <select id="themeSelect" onchange="changeTheme()">
+    <option value="green">تم هخامنشی</option>
+    <option value="blue">تم پارت</option>
+    <option value="gold">تم ساسانی</option>
+  </select>
+  <audio id="backgroundMusic" loop src="https://www.bensound.com/bensound-music/bensound-epic.mp3"></audio>
+  <audio id="attackSound" src="https://cdn.pixabay.com/audio/2022/03/15/audio_5b3a2b5b0e.mp3"></audio>
+  <audio id="victorySound" src="https://cdn.pixabay.com/audio/2022/03/15/audio_5b3a2b5b0e.mp3"></audio>
+  <script>
+    let gameState = 'start';
+    let score = 0;
+    let highScore = localStorage.getItem('highScore') ? parseInt(localStorage.getItem('highScore')) : 0;
+    let elixir = 10;
+    let timeLeft = 180;
+    let playerTowerHP = 1000;
+    let enemyTowerHP = 1000;
+    let timer, elixirTimer;
+    let animationType = 'stars';
+    let canvas, ctx;
+    let units = [];
+    let musicPlaying = false;
+    const fonts = ['Vazir', 'Shabnam', 'Samim'];
+    const borders = ['#8b4513', '#4682b4', '#ffd700'];
+    const swalIcons = ['success', 'info', 'warning'];
+
+    const cards = [
+      { name: 'سرباز', emoji: '🗡️', cost: 3, hp: 100, damage: 20, speed: 2 },
+      { name: 'کماندار', emoji: '🏹', cost: 4, hp: 80, damage: 25, speed: 1.5 },
+      { name: 'فیل جنگی', emoji: '🐘', cost: 7, hp: 300, damage: 50, speed: 0.5 },
+      { name: 'سواره‌نظام', emoji: '🐎', cost: 5, hp: 150, damage: 30, speed: 3 },
+      { name: 'نیزه‌دار', emoji: '⚔️', cost: 4, hp: 120, damage: 25, speed: 2 },
+      { name: 'آتش‌افکن', emoji: '🔥', cost: 6, hp: 100, damage: 40, speed: 1 },
+      { name: 'سپاه نخبه', emoji: '🛡️', cost: 8, hp: 200, damage: 35, speed: 1.5 },
+      { name: 'جنگجوی پارسی', emoji: '⚡', cost: 5, hp: 130, damage: 30, speed: 2.5 }
+    ];
+
+    function initCanvas() {
+      canvas = document.getElementById('battleFieldCanvas');
+      ctx = canvas.getContext('2d');
+      canvas.width = canvas.offsetWidth;
+      canvas.height = canvas.offsetHeight;
+      animateBattleField();
+    }
+
+    function animateBattleField() {
+      ctx.clearRect(0, 0, canvas.width, canvas.height);
+      // Draw towers
+      ctx.fillStyle = '#32cd32';
+      ctx.fillRect(10, canvas.height / 2 - 20, 30, 40); // Player tower
+      ctx.fillStyle = '#dc143c';
+      ctx.fillRect(canvas.width - 40, canvas.height / 2 - 20, 30, 40); // Enemy tower
+      // Draw units
+      units.forEach(unit => {
+        ctx.font = '30px Samim';
+        ctx.fillStyle = unit.side === 'player' ? '#ffd700' : '#dc143c';
+        ctx.fillText(unit.emoji, unit.x, unit.y);
+      });
+      // Draw HP
+      ctx.font = '20px Shabnam';
+      ctx.fillStyle = '#ffffff';
+      ctx.fillText(`برج شما: ${playerTowerHP}`, 10, 30);
+      ctx.fillText(`برج دشمن: ${enemyTowerHP}`, canvas.width - 100, 30);
+      requestAnimationFrame(animateBattleField);
+    }
+
+    function addEffects(x, y) {
+      const canvas = document.getElementById('gameCanvas');
+      for (let i = 0; i < 5; i++) {
+        const effect = document.createElement('div');
+        effect.className = `effect ${animationType}`;
+        effect.innerText = animationType === 'stars' ? '⭐' : animationType === 'meteors' ? '🌠' : '🌊';
+        effect.style.left = x + 'px';
+        effect.style.top = y + 'px';
+        effect.style.color = ['#ffd700', '#4682b4', '#8b4513'][Math.floor(Math.random() * 3)];
+        effect.style.setProperty('--x', `${(Math.random() - 0.5) * 200}px`);
+        effect.style.setProperty('--y', `${(Math.random() - 0.5) * 200}px`);
+        canvas.appendChild(effect);
+        setTimeout(() => effect.remove(), 2000);
+      }
+    }
+
+    function playAttackSound() {
+      const attackSound = document.getElementById('attackSound');
+      attackSound.src = 'https://cdn.pixabay.com/audio/2022/03/15/audio_5b3a2b5b0e.mp3';
+      attackSound.muted = false;
+      attackSound.play().catch(err => {
+        console.error('خطا در پخش صدای حمله:', err);
+        // جایگزین
+        attackSound.src = 'https://www.soundjay.com/misc/sounds/bell-ringing-05.mp3';
+        attackSound.play().catch(() => {});
+      });
+    }
+
+    function playVictorySound() {
+      const victorySound = document.getElementById('victorySound');
+      victorySound.src = 'https://cdn.pixabay.com/audio/2022/03/15/audio_5b3a2b5b0e.mp3';
+      victorySound.muted = false;
+      victorySound.play().catch(err => {
+        console.error('خطا در پخش صدای پیروزی:', err);
+        // جایگزین
+        victorySound.src = 'https://www.soundjay.com/misc/sounds/bell-ringing-05.mp3';
+        victorySound.play().catch(() => {});
+      });
+    }
+
+    function startGame() {
+      Swal.fire({
+        title: 'نبرد آغاز شد! ⚔️',
+        text: 'کارت‌ها رو بکش و دشمن رو نابود کن!',
+        icon: swalIcons[Math.floor(Math.random() * swalIcons.length)],
+        timer: 1500,
+        showConfirmButton: false
+      }).then(() => {
+        gameState = 'play';
+        score = 0;
+        elixir = 10;
+        timeLeft = 180;
+        playerTowerHP = 1000;
+        enemyTowerHP = 1000;
+        units = [];
+        document.getElementById('feedback').innerText = '';
+        document.getElementById('startButton').style.display = 'none';
+        document.getElementById('restartButton').style.display = 'none';
+        document.getElementById('switchButton').style.display = 'block';
+        document.getElementById('musicButton').style.display = 'block';
+        setupCards();
+        updateDisplay();
+        clearGameTimer();
+        timer = setInterval(updateTimer, 1000);
+        elixirTimer = setInterval(() => {
+          if (elixir < 10) elixir++;
+          updateDisplay();
+        }, 2000);
+        initCanvas();
+        playMusic();
+        enemyAI();
+      });
+    }
+
+    function setupCards() {
+      const cardsArea = document.getElementById('cardsArea');
+      cardsArea.innerHTML = '';
+      const selectedCards = shuffle(cards).slice(0, 4); // Random 4 cards
+      selectedCards.forEach(card => {
+        const cardDiv = document.createElement('div');
+        cardDiv.className = 'card';
+        cardDiv.innerHTML = `${card.emoji}<br>${card.name}<br>نقره: ${card.cost}`;
+        cardDiv.draggable = true;
+        cardDiv.dataset.card = JSON.stringify(card);
+        cardDiv.style.setProperty('--random-font', fonts[Math.floor(Math.random() * fonts.length)]);
+        cardDiv.style.setProperty('--random-border', borders[Math.floor(Math.random() * borders.length)]);
+        cardDiv.addEventListener('dragstart', (e) => {
+          if (elixir >= card.cost) {
+            e.dataTransfer.setData('text/plain', JSON.stringify(card));
+            cardDiv.classList.add('dragging');
+          } else {
+            e.preventDefault();
+            Swal.fire({
+              title: 'نقره کمه! 😕',
+              text: 'صبر کن تا نقره جمع بشه!',
+              icon: 'warning',
+              timer: 1000,
+              showConfirmButton: false
+            });
+          }
+        });
+        cardDiv.addEventListener('dragend', () => cardDiv.classList.remove('dragging'));
+        cardsArea.appendChild(cardDiv);
+      });
+
+      const battleField = document.getElementById('battleField');
+      battleField.addEventListener('dragover', (e) => e.preventDefault());
+      battleField.addEventListener('drop', (e) => {
+        e.preventDefault();
+        if (gameState !== 'play') return;
+        const card = JSON.parse(e.dataTransfer.getData('text/plain'));
+        if (elixir >= card.cost) {
+          elixir -= card.cost;
+          units.push({
+            ...card,
+            side: 'player',
+            x: 50,
+            y: canvas.height / 2,
+            hp: card.hp
+          });
+          playAttackSound();
+          gsap.to('#battleField', { scale: 1.05, duration: 0.2, yoyo: true, repeat: 1 });
+          addEffects(e.offsetX, e.offsetY);
+          updateDisplay();
+        }
+      });
+    }
+
+    function enemyAI() {
+      if (gameState !== 'play') return;
+      const enemyCard = cards[Math.floor(Math.random() * 3)]; // ضعیف‌تر: فقط 3 نوع کارت اول
+      units.push({
+        ...enemyCard,
+        side: 'enemy',
+        x: canvas.width - 50,
+        y: canvas.height / 2,
+        hp: enemyCard.hp * 0.8 // ضعیف‌تر: HP 80%
+      });
+      setTimeout(enemyAI, Math.random() * 7000 + 4000); // هر 4-11 ثانیه (طولانی‌تر)
+    }
+
+    function updateBattle() {
+      units.forEach((unit, index) => {
+        if (unit.side === 'player') {
+          unit.x += unit.speed;
+          if (unit.x >= canvas.width - 50) {
+            enemyTowerHP -= unit.damage;
+            units.splice(index, 1);
+            gsap.to('#battleField', { background: '#ffd700', duration: 0.3, yoyo: true, repeat: 1 });
+          }
+        } else {
+          unit.x -= unit.speed;
+          if (unit.x <= 50) {
+            playerTowerHP -= unit.damage * 0.8; // ضعیف‌تر: آسیب 80%
+            units.splice(index, 1);
+            gsap.to('#battleField', { background: '#dc143c', duration: 0.3, yoyo: true, repeat: 1 });
+          }
+        }
+      });
+
+      // Unit vs Unit combat
+      for (let i = 0; i < units.length; i++) {
+        for (let j = i + 1; j < units.length; j++) {
+          if (units[i].side !== units[j].side && Math.abs(units[i].x - units[j].x) < 30) {
+            units[i].hp -= units[j].damage * 0.9; // تعادل: 90% آسیب
+            units[j].hp -= units[i].damage * 0.9;
+            addEffects(units[i].x, units[i].y);
+            playAttackSound();
+          }
+        }
+      }
+      units = units.filter(unit => unit.hp > 0);
+
+      if (playerTowerHP <= 0 || enemyTowerHP <= 0) {
+        gameState = 'gameOver';
+        if (enemyTowerHP <= 0) {
+          score += 100;
+          playVictorySound();
+          Swal.fire({
+            title: 'پیروزی! ⚔️',
+            text: `برج دشمن نابود شد! +100 امتیاز`,
+            icon: 'success',
+            timer: 2000,
+            showConfirmButton: false
+          });
+        } else {
+          Swal.fire({
+            title: 'شکست! 😕',
+            text: 'برج شما نابود شد!',
+            icon: 'error',
+            timer: 2000,
+            showConfirmButton: false
+          });
+        }
+        updateDisplay();
+      }
+    }
+
+    function updateDisplay() {
+      document.getElementById('score').innerText = 'امتیاز: ' + score + ' ⚔️';
+      document.getElementById('highScore').innerText = 'رکورد: ' + highScore + ' 🏆';
+      document.getElementById('elixir').innerText = 'نقره: ' + elixir + ' 💰';
+      document.getElementById('time').innerText = 'زمان: ' + timeLeft + ' ⏰';
+
+      if (gameState === 'start') {
+        document.getElementById('battleField').innerHTML = '<canvas id="battleFieldCanvas" width="800" height="200"></canvas>';
+        document.getElementById('cardsArea').innerHTML = '';
+        document.getElementById('feedback').innerText = '⚔️ برای نبرد آماده شو! ⚔️';
+        document.getElementById('startButton').style.display = 'block';
+        document.getElementById('restartButton').style.display = 'none';
+        document.getElementById('switchButton').style.display = 'none';
+        document.getElementById('musicButton').style.display = 'block';
+      } else if (gameState === 'play') {
+        document.getElementById('feedback').innerText = '';
+        updateBattle();
+      } else if (gameState === 'gameOver') {
+        if (score > highScore) {
+          highScore = score;
+          localStorage.setItem('highScore', highScore);
+        }
+        document.getElementById('battleField').innerHTML = '<canvas id="battleFieldCanvas" width="800" height="200"></canvas>';
+        document.getElementById('cardsArea').innerHTML = '';
+        document.getElementById('feedback').innerText = '🎉 نبرد پایان یافت! 🎉';
+        document.getElementById('restartButton').style.display = 'block';
+        document.getElementById('switchButton').style.display = 'none';
+        document.getElementById('musicButton').style.display = 'block';
+        clearGameTimer();
+      }
+    }
+
+    function shuffle(array) {
+      for (let i = array.length - 1; i > 0; i--) {
+        let j = Math.floor(Math.random() * (i + 1));
+        [array[i], array[j]] = [array[j], array[i]];
+      }
+      return array;
+    }
+
+    function updateTimer() {
+      if (gameState === 'play') {
+        timeLeft--;
+        if (timeLeft <= 0) {
+          gameState = 'gameOver';
+          Swal.fire({
+            title: 'زمان تمام شد! ⏰',
+            text: `امتیاز: ${score} ⚔️\nرکورد: ${highScore} 🏆`,
+            icon: 'info',
+            confirmButtonText: 'باشه'
+          });
+        }
+        updateDisplay();
+      }
+    }
+
+    function restartGame() {
+      Swal.fire({
+        title: 'نبرد جدید! ⚔️',
+        text: 'آماده نبرد بعدی باش!',
+        icon: swalIcons[Math.floor(Math.random() * swalIcons.length)],
+        timer: 1500,
+        showConfirmButton: false
+      }).then(() => {
+        gameState = 'play';
+        score = 0;
+        elixir = 10;
+        timeLeft = 180;
+        playerTowerHP = 1000;
+        enemyTowerHP = 1000;
+        units = [];
+        document.getElementById('restartButton').style.display = 'none';
+        document.getElementById('switchButton').style.display = 'block';
+        document.getElementById('musicButton').style.display = 'block';
+        setupCards();
+        updateDisplay();
+        clearGameTimer();
+        timer = setInterval(updateTimer, 1000);
+        elixirTimer = setInterval(() => {
+          if (elixir < 10) elixir++;
+          updateDisplay();
+        }, 2000);
+        initCanvas();
+        playMusic();
+        enemyAI();
+      });
+    }
+
+    function switchAnimation() {
+      animationType = animationType === 'stars' ? 'meteors' : 
+                     animationType === 'meteors' ? 'waves' : 'stars';
+      Swal.fire({
+        title: 'انیمیشن تغییر کرد! 🎨',
+        text: `حالا ${animationType === 'stars' ? 'ستاره‌ها' : 
+                     animationType === 'meteors' ? 'شهاب‌سنگ‌ها' : 'امواج کیهانی'} می‌بینید!`,
+        icon: swalIcons[Math.floor(Math.random() * swalIcons.length)],
+        timer: 1500,
+        showConfirmButton: false
+      });
+    }
+
+    function changeTheme() {
+      const theme = document.getElementById('themeSelect').value;
+      document.body.setAttribute('data-theme', theme);
+      Swal.fire({
+        title: 'تم تغییر کرد! 🎨',
+        text: `حالا تم ${theme === 'green' ? 'هخامنشی' : theme === 'blue' ? 'پارت' : 'ساسانی'} انتخاب شده!`,
+        icon: swalIcons[Math.floor(Math.random() * swalIcons.length)],
+        timer: 1500,
+        showConfirmButton: false
+      });
+    }
+
+    function playMusic() {
+      const music = document.getElementById('backgroundMusic');
+      music.src = 'https://www.bensound.com/bensound-music/bensound-epic.mp3';
+      music.muted = false;
+      music.loop = true;
+      music.onerror = () => {
+        console.error('خطا در لود موسیقی! جایگزین...');
+        music.src = 'https://freesound.org/data/previews/614/614095_12378480-lq.mp3';
+        music.play().catch(err => console.error('خطا در پخش موسیقی جایگزین:', err));
+      };
+      try {
+        setTimeout(() => {
+          music.play().then(() => {
+            musicPlaying = true;
+            document.getElementById('musicButton').innerText = 'توقف موسیقی 📢';
+          }).catch(err => {
+            console.error('خطا در پخش خودکار:', err);
+            Swal.fire({
+              title: 'نیاز به تعامل! 📢',
+              text: 'دکمه پخش موسیقی را بزنید.',
+              icon: 'info',
+              timer: 2000,
+              showConfirmButton: false
+            });
+          });
+        }, 1000);
+      } catch (err) {
+        console.error('خطا در پخش موسیقی:', err);
+      }
+    }
+
+    function toggleMusic() {
+      const music = document.getElementById('backgroundMusic');
+      if (musicPlaying) {
+        music.pause();
+        musicPlaying = false;
+        document.getElementById('musicButton').innerText = 'پخش موسیقی 📢';
+        Swal.fire({
+          title: 'موسیقی خاموش شد! 📢',
+          text: 'موسیقی متوقف شد.',
+          icon: 'info',
+          timer: 1500,
+          showConfirmButton: false
+        });
+      } else {
+        playMusic();
+      }
+    }
+
+    function clearGameTimer() {
+      if (timer) clearInterval(timer);
+      if (elixirTimer) clearInterval(elixirTimer);
+    }
+
+    window.onload = () => {
+      updateDisplay();
+      document.getElementById('musicButton').style.display = 'block';
+    };
+  </script>
+</body>
+</html>
